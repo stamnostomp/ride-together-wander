@@ -1,9 +1,10 @@
 package fr.gallonemilien.ridetogether.mixin;
 
+import fr.gallonemilien.ridetogether.RideTogetherHorse;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,13 +19,15 @@ public abstract class LivingEntityMixin {
     protected abstract Vec3 handleRelativeFrictionAndCalculateMovement(Vec3 vec3, float f);
 
     /**
-     * Avoid the horse from moving when saddled
-     * We indeed need to replace all the vanilla method to take count only of the y movement
+     * Keep a saddled horse in place only while its post-dismount "hold still" timer is running
+     * (see {@link RideTogetherHorse}). Once the timer expires the horse wanders normally again.
+     * We replace the vanilla method here to keep only the y (gravity) movement.
      */
     @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
     private void travel(Vec3 vec3, CallbackInfo ci) {
         if ((Object) this instanceof AbstractHorse horse) {
-            if (!horse.isVehicle() && horse.isSaddled() && !horse.isInLiquid() && !horse.isInPowderSnow) {
+            if (!horse.isVehicle() && horse.isSaddled() && !horse.isInLiquid() && !horse.isInPowderSnow
+                    && horse instanceof RideTogetherHorse rideTogether && rideTogether.rideTogether$getHoldTicks() > 0) {
                 double gravity = horse.getGravity();
                 boolean falling = horse.getDeltaMovement().y <= 0.0;
 
